@@ -25,7 +25,8 @@ export async function generateChatGPTResponse(
           content: incomingMessage,
         },
       ],
-      max_completion_tokens: Math.ceil(maxLength / 2), // Approximate token limit based on character limit
+      max_tokens: Math.ceil(maxLength / 2), // Approximate token limit based on character limit
+      temperature: 1, // Use default temperature explicitly to avoid API errors
     });
 
     let aiResponse = response.choices[0].message.content || "I'm sorry, I couldn't generate a response.";
@@ -47,9 +48,10 @@ export async function testOpenAIConnection(): Promise<{ success: boolean; respon
   
   try {
     await openai.chat.completions.create({
-      model: "gpt-5",
+      model: "gpt-4",
       messages: [{ role: "user", content: "Hello" }],
-      max_completion_tokens: 5,
+      max_tokens: 5,
+      temperature: 1, // Use default temperature explicitly to avoid API errors
     });
     
     return {
