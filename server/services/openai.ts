@@ -14,7 +14,7 @@ export async function generateChatGPTResponse(
     const prompt = systemPrompt || "You are a helpful assistant that responds to SMS messages. Keep responses concise and under 160 characters.";
     
     const response = await openai.chat.completions.create({
-      model: "gpt-5", // the newest OpenAI model is "gpt-5" which was released August 7, 2025
+      model: "gpt-4", // Using GPT-4 for better SMS compatibility
       messages: [
         {
           role: "system",
@@ -25,8 +25,7 @@ export async function generateChatGPTResponse(
           content: incomingMessage,
         },
       ],
-      max_tokens: Math.ceil(maxLength / 2), // Approximate token limit based on character limit
-      temperature: 0.7,
+      max_completion_tokens: Math.ceil(maxLength / 2), // Approximate token limit based on character limit
     });
 
     let aiResponse = response.choices[0].message.content || "I'm sorry, I couldn't generate a response.";
@@ -50,7 +49,7 @@ export async function testOpenAIConnection(): Promise<{ success: boolean; respon
     await openai.chat.completions.create({
       model: "gpt-5",
       messages: [{ role: "user", content: "Hello" }],
-      max_tokens: 5,
+      max_completion_tokens: 5,
     });
     
     return {

@@ -39,7 +39,7 @@ export class MemStorage implements IStorage {
   private async initializeDefaultConfigurations() {
     const defaultConfigs = [
       { key: "twilio_phone_number", value: "+15551234567", description: "Twilio phone number for SMS" },
-      { key: "openai_model", value: "gpt-5", description: "OpenAI model to use for responses" },
+      { key: "openai_model", value: "gpt-4", description: "OpenAI model to use for responses" },
       { key: "max_response_length", value: "160", description: "Maximum response length in characters" },
       { key: "system_prompt", value: "You are a helpful assistant that responds to SMS messages. Keep responses concise and under 160 characters.", description: "System prompt for ChatGPT" },
     ];
