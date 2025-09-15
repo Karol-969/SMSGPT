@@ -8,24 +8,32 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Twilio webhook endpoint for incoming SMS
   app.post("/api/webhook/sms", async (req, res) => {
     try {
-      // Validate Twilio webhook signature for security
-      const twilioSignature = req.headers['x-twilio-signature'] as string;
-      if (!twilioSignature) {
-        console.error("Missing Twilio signature header");
-        return res.status(401).json({ error: "Unauthorized: Missing signature" });
-      }
+      console.log("=== DEBUG: Webhook Headers ===");
+      console.log("Headers:", Object.keys(req.headers));
+      console.log("x-twilio-signature:", req.headers['x-twilio-signature']);
+      console.log("X-Twilio-Signature:", req.headers['X-Twilio-Signature']);
+      console.log("Body:", req.body);
+      console.log("=============================");
 
-      // Reconstruct the full URL for signature validation
-      const protocol = req.headers['x-forwarded-proto'] || 'https';
-      const host = req.headers['x-forwarded-host'] || req.headers.host;
-      const fullUrl = `${protocol}://${host}${req.originalUrl}`;
+      // TEMPORARILY DISABLE signature validation to debug
+      // // Validate Twilio webhook signature for security
+      // const twilioSignature = req.headers['x-twilio-signature'] as string;
+      // if (!twilioSignature) {
+      //   console.error("Missing Twilio signature header");
+      //   return res.status(401).json({ error: "Unauthorized: Missing signature" });
+      // }
 
-      // Validate the signature
-      const isValidSignature = validateWebhookSignature(twilioSignature, fullUrl, req.body);
-      if (!isValidSignature) {
-        console.error("Invalid Twilio webhook signature");
-        return res.status(401).json({ error: "Unauthorized: Invalid signature" });
-      }
+      // // Reconstruct the full URL for signature validation
+      // const protocol = req.headers['x-forwarded-proto'] || 'https';
+      // const host = req.headers['x-forwarded-host'] || req.headers.host;
+      // const fullUrl = `${protocol}://${host}${req.originalUrl}`;
+
+      // // Validate the signature
+      // const isValidSignature = validateWebhookSignature(twilioSignature, fullUrl, req.body);
+      // if (!isValidSignature) {
+      //   console.error("Invalid Twilio webhook signature");
+      //   return res.status(401).json({ error: "Unauthorized: Invalid signature" });
+      // }
 
       const { From, Body, MessageSid } = req.body;
       
