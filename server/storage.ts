@@ -1,5 +1,7 @@
-import { type Message, type InsertMessage, type Configuration, type InsertConfiguration, type SystemStatus, type InsertSystemStatus } from "@shared/schema";
+import { type Message, type InsertMessage, type Configuration, type InsertConfiguration, type SystemStatus, type InsertSystemStatus, messages, configurations, systemStatus } from "@shared/schema";
 import { randomUUID } from "crypto";
+import { db } from "./db";
+import { eq, desc } from "drizzle-orm";
 
 export interface IStorage {
   // Messages
@@ -158,4 +160,165 @@ export class MemStorage implements IStorage {
   }
 }
 
-export const storage = new MemStorage();
+// Database Storage Implementation
+export class DatabaseStorage implements IStorage {
+  constructor() {
+    // Initialize default data on startup
+    this.initializeDefaultData();
+  }
+
+  private async initializeDefaultData() {
+    try {
+      // Initialize default configurations
+      const defaultConfigs = [
+        { key: "twilio_phone_number", value: "+61489264213", description: "Australian Twilio phone number for SMS" },
+        { key: "openai_model", value: "gpt-4", description: "OpenAI model to use for responses" },
+        { key: "max_response_length", value: "160", description: "Maximum response length in characters" },
+        { key: "system_prompt", value: "You are a helpful assistant that responds to SMS messages. Keep responses concise and under 160 characters.", description: "System prompt for ChatGPT" },
+      ];
+
+      for (const config of defaultConfigs) {
+        const existing = await this.getConfiguration(config.key);
+        if (!existing) {
+          await this.setConfiguration(config);
+        }
+      }
+
+      // Initialize default system statuses
+      const services = ["twilio_webhook", "openai_api", "sms_delivery", "database"];
+      
+      for (const service of services) {
+        const existing = await this.getSystemStatus(service);
+        if (!existing) {
+          await this.updateSystemStatus({
+            service,
+            status: "online",
+            responseTime: Math.floor(Math.random() * 1000) + 200,
+          });
+        }
+      }
+    } catch (error) {
+      console.error('Error initializing default data:', error);
+    }
+  }
+
+  // Messages
+  async createMessage(insertMessage: InsertMessage): Promise<Message> {
+    const [message] = await db
+      .insert(messages)
+      .values(insertMessage)
+      .returning();
+    return message;
+  }
+
+  async getMessage(id: string): Promise<Message | undefined> {
+    const [message] = await db
+      .select()
+      .from(messages)
+      .where(eq(messages.id, id));
+    return message || undefined;
+  }
+
+  async getMessages(limit = 50): Promise<Message[]> {
+    return await db
+      .select()
+      .from(messages)
+      .orderBy(desc(messages.createdAt))
+      .limit(limit);
+  }
+
+  async updateMessage(id: string, updates: Partial<Message>): Promise<Message | undefined> {
+    const [message] = await db
+      .update(messages)
+      .set(updates)
+      .where(eq(messages.id, id))
+      .returning();
+    return message || undefined;
+  }
+
+  async getMessagesByPhoneNumber(phoneNumber: string, limit = 20): Promise<Message[]> {
+    return await db
+      .select()
+      .from(messages)
+      .where(eq(messages.phoneNumber, phoneNumber))
+      .orderBy(desc(messages.createdAt))
+      .limit(limit);
+  }
+
+  async getMessagesToday(): Promise<Message[]> {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    
+    return await db
+      .select()
+      .from(messages)
+      .where(eq(messages.createdAt, today));
+  }
+
+  // Configurations
+  async getConfiguration(key: string): Promise<Configuration | undefined> {
+    const [config] = await db
+      .select()
+      .from(configurations)
+      .where(eq(configurations.key, key));
+    return config || undefined;
+  }
+
+  async setConfiguration(config: InsertConfiguration): Promise<Configuration> {
+    // Try to update first, then insert if not exists
+    const existing = await this.getConfiguration(config.key);
+    
+    if (existing) {
+      const [updated] = await db
+        .update(configurations)
+        .set({ ...config, updatedAt: new Date() })
+        .where(eq(configurations.key, config.key))
+        .returning();
+      return updated;
+    } else {
+      const [created] = await db
+        .insert(configurations)
+        .values(config)
+        .returning();
+      return created;
+    }
+  }
+
+  async getAllConfigurations(): Promise<Configuration[]> {
+    return await db.select().from(configurations);
+  }
+
+  // System Status
+  async getSystemStatus(service: string): Promise<SystemStatus | undefined> {
+    const [status] = await db
+      .select()
+      .from(systemStatus)
+      .where(eq(systemStatus.service, service));
+    return status || undefined;
+  }
+
+  async updateSystemStatus(status: InsertSystemStatus): Promise<SystemStatus> {
+    const existing = await this.getSystemStatus(status.service);
+    
+    if (existing) {
+      const [updated] = await db
+        .update(systemStatus)
+        .set({ ...status, lastChecked: new Date() })
+        .where(eq(systemStatus.service, status.service))
+        .returning();
+      return updated;
+    } else {
+      const [created] = await db
+        .insert(systemStatus)
+        .values(status)
+        .returning();
+      return created;
+    }
+  }
+
+  async getAllSystemStatuses(): Promise<SystemStatus[]> {
+    return await db.select().from(systemStatus);
+  }
+}
+
+export const storage = new DatabaseStorage();
