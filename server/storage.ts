@@ -1,7 +1,7 @@
 import { type Message, type InsertMessage, type Configuration, type InsertConfiguration, type SystemStatus, type InsertSystemStatus, messages, configurations, systemStatus } from "@shared/schema";
 import { randomUUID } from "crypto";
 import { db } from "./db";
-import { eq, desc } from "drizzle-orm";
+import { eq, desc, gte, lt, sql } from "drizzle-orm";
 
 export interface IStorage {
   // Messages
@@ -246,13 +246,13 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getMessagesToday(): Promise<Message[]> {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    
+    // Use database-level date truncation to avoid timezone issues
     return await db
       .select()
       .from(messages)
-      .where(eq(messages.createdAt, today));
+      .where(
+        sql`DATE_TRUNC('day', ${messages.createdAt}) = DATE_TRUNC('day', NOW())`
+      );
   }
 
   // Configurations

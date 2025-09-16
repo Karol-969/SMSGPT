@@ -20,13 +20,22 @@ app.use((req, res, next) => {
   res.on("finish", () => {
     const duration = Date.now() - start;
     if (path.startsWith("/api")) {
+      // Only log basic request info - NEVER log response bodies to protect PII
       let logLine = `${req.method} ${path} ${res.statusCode} in ${duration}ms`;
-      if (capturedJsonResponse) {
-        logLine += ` :: ${JSON.stringify(capturedJsonResponse)}`;
-      }
-
-      if (logLine.length > 80) {
-        logLine = logLine.slice(0, 79) + "…";
+      
+      // For sensitive endpoints, don't log any response data
+      const sensitiveEndpoints = ['/api/messages', '/api/webhook/sms'];
+      const isSensitive = sensitiveEndpoints.some(endpoint => path.startsWith(endpoint));
+      
+      if (!isSensitive && capturedJsonResponse) {
+        // Only log metadata for non-sensitive endpoints
+        if (Array.isArray(capturedJsonResponse)) {
+          logLine += ` :: [${capturedJsonResponse.length} items]`;
+        } else if (capturedJsonResponse.success !== undefined) {
+          logLine += ` :: {success: ${capturedJsonResponse.success}}`;
+        } else {
+          logLine += ` :: {response received}`;
+        }
       }
 
       log(logLine);
